@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-app
+  namespace: todo
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: todo-app
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: todo-app
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: todo-app
+          image: IMAGE_PLACEHOLDER   # Jenkins fills this in
+          ports:
+            - containerPort: 5000
+          env:
+            - name: DB_SSL
+              value: "true"
+          envFrom:
+            - secretRef:
+                name: todo-db
+          readinessProbe:
+            httpGet: { path: /api/health, port: 5000 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /api/live, port: 5000 }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
